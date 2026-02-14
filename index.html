@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Valentine Quest 💖</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  body {
+    background: linear-gradient(#ffd6e0, #ffeef3);
+    font-family: Arial, sans-serif;
+    text-align: center;
+    padding: 30px;
+  }
+  .card {
+    background: white;
+    padding: 25px;
+    border-radius: 20px;
+    max-width: 500px;
+    margin: auto;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  }
+  h1 { color: #d6336c; }
+  button {
+    padding: 12px 20px;
+    border-radius: 12px;
+    border: none;
+    font-size: 15px;
+    cursor: pointer;
+    margin-top: 15px;
+  }
+  .approve { background: #ff5c8a; color: white; }
+  .next { background: #eee; }
+  .pdf { background: #c2255c; color: white; }
+  .inventory {
+    margin-top: 25px;
+    text-align: left;
+  }
+  .coupon { margin: 6px 0; }
+  .common { color: #555; }
+  .rare { color: #2563eb; }
+  .legendary { color: #ca8a04; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>💗 Valentine Quest 💗</h1>
+
+  <p id="challenge"></p>
+
+  <button class="approve" onclick="completeChallenge()">
+    Alie Approved: Challenge Completed
+  </button>
+
+  <p id="reward"></p>
+
+  <button class="next" onclick="nextChallenge()" style="display:none;">
+    Next Challenge
+  </button>
+
+  <div class="inventory">
+    <h3>🎟 Coupon Inventory</h3>
+    <div id="inventoryList"></div>
+    <button class="pdf" onclick="downloadPDF()">Download Coupons (PDF)</button>
+  </div>
+</div>
+
+<script>
+const challenges = [
+  "Where was our first date?",
+  "Where do we vacation every year?",
+  "Tell Alie her favorite joke",
+  "Win one round of Alie Says (Simon Says, Alie edition)",
+  "Act out one of our inside jokes",
+  "Make Alie laugh.",
+  "Say one thing you’re excited to do together.",
+  "Angrily shout something really nice!",
+  "Do 5 squats.",
+  "Pretend you're a dog answering a phone, who gets terrible news!",
+  "Find Buckee!",
+  "Tell Alie about your favorite memory together.",
+  "Name Alie’s music playlist.",
+  "What’s our emoji code?",
+  "Give Alie a dramatic bow like she’s royalty.",
+  "Balance on one foot and say three movies we've watched together.",
+  "Pretend you’re introducing us as a couple on a game show.",
+  "Invent a conspiracy theory about us.",
+  "Say something you know will get my attention.",
+  "Play a song that reminds you of Alie",
+  "Talk in a fake accent for 10 seconds",
+  "Pretend you just won an award for best boyfriend",
+  "Pretend you have a hat on.",
+  "Convince me to buy an item of clothing you're wearing!",
+  "Do an impression of a sad hamster!",
+  "Eat a huge invisible plate of spaghetti!",
+  "Explain the plot of one of Alie’s hyperfixations",
+  "Take a deep breath",
+  "Give your best smile",
+  "Explain one of your earliest memories of our relationship",
+  "Say ‘I am normal’ with full confidence.",
+  "Do a dramatic gasp.",
+  "Make three different animal noises.",
+  "Announce something boring like it’s urgent news.",
+  "Touch the nearest wall.",
+  "Name three foods you like.",
+  "Name three foods Alie hates"
+];
+
+const coupons = [
+  // ⚪ COMMON
+  { name: "Extra cuddles", rarity: "common", weight: 65 },
+  { name: "You pick the game", rarity: "common", weight: 65 },
+  { name: "One forehead kiss", rarity: "common", weight: 65 },
+  { name: "I’ll bring you a snack or drink", rarity: "common", weight: 65 },
+  { name: "You get some of my doritos", rarity: "common", weight: 65 },
+  { name: "One episode more", rarity: "common", weight: 65 },
+  { name: "You choose the background noise", rarity: "common", weight: 65 },
+  { name: "I shut up and immediately change the subject.", rarity: "common", weight: 65 },
+  { name: "I scoop your ice cream", rarity: "common", weight: 65 },
+
+  // 🔵 RARE
+  { name: "Make-out & snuggles in bed", rarity: "rare", weight: 25 },
+  { name: "You choose what we do for an hour", rarity: "rare", weight: 25 },
+  { name: "Movie night", rarity: "rare", weight: 25 },
+  { name: "I’ll move my own chair (3 times)", rarity: "rare", weight: 25 },
+  { name: "Late-night talk", rarity: "rare", weight: 25 },
+  { name: "I make you tacos", rarity: "rare", weight: 25 },
+  { name: "I’ll play Rummy", rarity: "rare", weight: 25 },
+  { name: "You choose the activity and the timing of it", rarity: "rare", weight: 25 },
+  { name: "I'll read something aloud instead of you.", rarity: "rare", weight: 25 },
+
+  // 🟡 LEGENDARY
+  { name: "One solid activity veto", rarity: "legendary", weight: 10 },
+  { name: "We will play whichever DND you pick", rarity: "legendary", weight: 10 },
+  { name: "You can fully explain a whole show to me", rarity: "legendary", weight: 10 },
+  { name: "Sims for at least 2 ½ hours", rarity: "legendary", weight: 10 },
+  { name: "Watch the last Harry Potter movie", rarity: "legendary", weight: 10 },
+  { name: "I do the laundry", rarity: "legendary", weight: 10 },
+  { name: "I sit in the bathroom while you shower", rarity: "legendary", weight: 10 }
+];
+
+let inventory = JSON.parse(localStorage.getItem("inventory")) || {};
+let current = parseInt(localStorage.getItem("current")) || 0;
+
+function saveState() {
+  localStorage.setItem("inventory", JSON.stringify(inventory));
+  localStorage.setItem("current", current);
+}
+
+function loadChallenge() {
+  document.getElementById("challenge").textContent =
+    challenges[current] || "💖 All challenges completed 💖";
+  document.getElementById("reward").textContent = "";
+  document.querySelector(".next").style.display = "none";
+  updateInventory();
+}
+
+function rollCoupon() {
+  const pool = [];
+  coupons.forEach(c => {
+    for (let i = 0; i < c.weight; i++) pool.push(c);
+  });
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function completeChallenge() {
+  const reward = rollCoupon();
+
+  if (inventory[reward.name]) {
+    document.getElementById("reward").innerHTML =
+      `💞 Duplicate rolled! You already own <strong>${reward.name}</strong>`;
+  } else {
+    inventory[reward.name] = reward.rarity;
+    document.getElementById("reward").innerHTML =
+      `🎉 New <span class="${reward.rarity}">
+        ${reward.rarity.toUpperCase()}
+      </span> coupon earned: <strong>${reward.name}</strong>`;
+  }
+
+  saveState();
+  updateInventory();
+  document.querySelector(".next").style.display = "inline-block";
+}
+
+function updateInventory() {
+  const list = document.getElementById("inventoryList");
+  list.innerHTML = "";
+
+  if (Object.keys(inventory).length === 0) {
+    list.textContent = "No coupons yet 💕";
+    return;
+  }
+
+  for (let item in inventory) {
+    const div = document.createElement("div");
+    div.className = `coupon ${inventory[item]}`;
+    div.textContent = `${item} (${inventory[item]})`;
+    list.appendChild(div);
+  }
+}
+
+function nextChallenge() {
+  current++;
+  saveState();
+  loadChallenge();
+}
+
+function downloadPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  doc.setFontSize(16);
+  doc.text("💖 Valentine's Coupon Inventory 💖", 20, 20);
+
+  let y = 35;
+  doc.setFontSize(12);
+
+  for (let item in inventory) {
+    doc.text(`• ${item} (${inventory[item]})`, 20, y);
+    y += 8;
+  }
+
+  doc.save("Valentine_Coupons.pdf");
+}
+
+loadChallenge();
+</script>
+
+</body>
+</html>
